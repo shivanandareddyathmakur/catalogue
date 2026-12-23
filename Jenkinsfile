@@ -9,7 +9,7 @@ pipeline {
         COURSE = "jenkins"
     }
     options {
-        timeout(time: 10, unit: 'MINUTES')
+        timeout(time: 15, unit: 'MINUTES')
         disableConcurrentBuilds() 
     }
     parameters {
@@ -67,7 +67,7 @@ pipeline {
 
         }
     }
-    //This is post-build Section.
+    //This is post-build Section
     post {
         always {
             cleanWs()
