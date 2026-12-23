@@ -67,7 +67,7 @@ pipeline {
 
         }
     }
-    //This is post-build Section
+    //This is post-build Section.
     post {
         always {
             cleanWs()
