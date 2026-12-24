@@ -6,66 +6,83 @@ pipeline {
         }
     }
     environment {
-        COURSE = "jenkins"
+        COURSE = "Jenkins"
+        appVersion = ""
+        ACC_ID = "316742357412"
+        PROJECT = "roboshop"
+        COMPONENT = "catalogue"
     }
     options {
-        timeout(time: 15, unit: 'MINUTES')
-        disableConcurrentBuilds() 
+        timeout(time: 10, unit: 'MINUTES')
+        disableConcurrentBuilds()
     }
-    parameters {
-        string(name: 'PERSON', defaultValue: 'Mr Jenkins', description: 'Who should I say hello to?')
-
-        text(name: 'BIOGRAPHY', defaultValue: '', description: 'Enter some information about the person')
-
-        booleanParam(name: 'DEPLOY', defaultValue: false, description: 'Toggle this value')
-
-        choice(name: 'CHOICE', choices: ['One', 'Two', 'Three'], description: 'Pick something')
-
-        password(name: 'PASSWORD', defaultValue: 'SECRET', description: 'Enter a password')
-    }
+    
     //This is build Section
     stages {
-        stage('Build') {
+        stage('Read Version') {
             steps {
-                script {
+                script{
+                    def packageJSON = readJSON file: 'package.json'
+                    appVersion = packageJSON.version
+                    echo "app version: ${appVersion}"
+                }
+            }
+        }
+        stage('Install Dependencies') {
+            steps {
+                script{
                     sh """
-                        echo "Building.."
-                        echo $COURSE
-                        env
-                        sleep 10
+                        npm install
                     """
-                } 
+                }
             }
         }
-        stage('Test') {
+        stage('Unit Test') {
             steps {
-                echo "hello ${params.PERSON}"
-                echo 'Testing..'
-                echo "Hello ${params.PERSON}"
-                echo "Biography: ${params.BIOGRAPHY}"
-                echo "Toggle: ${params.TOGGLE}"
-                echo "Choice: ${params.CHOICE}"
-                echo "Password: ${params.PASSWORD}"
+                script{
+                    sh """
+                        npm test
+                    """
+                }
             }
         }
-        stage('Deploy') {
-            // input {
-            //     message "Should we continue???"
-            //     ok "Yes, we should."
-            //     submitter "alice,bob"
-            //     parameters {
-            //         string(name: 'PERSON', defaultValue: 'Mr Jenkins', description: 'Who should I say hello to?')
-            //     }
-            // }
-            when {
-                expression { "$params.DEPLOY" == "true" }
-            }
+        //Here you need to select scanner tool and send the analysis to server
+        // stage('Sonar Scan'){
+        //     environment {
+        //         def scannerHome = tool 'sonar-8.0'
+        //     }
+        //     steps {
+        //         script{
+        //             withSonarQubeEnv('sonar-server') {
+        //                 sh  "${scannerHome}/bin/sonar-scanner"
+        //             }
+        //         }
+        //     }
+        // }
+        // stage('Quality Gate') {
+        //     steps {
+        //         timeout(time: 1, unit: 'HOURS') {
+        //             // Wait for the quality gate status
+        //             // abortPipeline: true will fail the Jenkins job if the quality gate is 'FAILED'
+        //             waitForQualityGate abortPipeline: true 
+        //         }
+        //     }
+        // }
+        stage('Build Image') {
             steps {
-                echo "Hello, ${PERSON}, nice to meet you."
-                echo 'Deploying....'
+                script{
+                    withAWS(region:'us-east-1',credentials:'aws-creds') {
+                        sh """
+                            aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin ${ACC_ID}.dkr.ecr.us-east-1.amazonaws.com
+                            docker build -t ${ACC_ID}.dkr.ecr.us-east-1.amazonaws.com/${PROJECT}/${COMPONENT}:${appVersion} .
+                            docker images
+                            docker push ${ACC_ID}.dkr.ecr.us-east-1.amazonaws.com/${PROJECT}/${COMPONENT}:${appVersion}
+                        """
+                    }
+                }
             }
-
         }
+        
     }
     //This is post-build Section
     post {
