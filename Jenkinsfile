@@ -7,7 +7,7 @@ def configMap = [
 
 //if branch is not equal to main, then run CI pipelines
 if ( ! env.BRANCH_NAME.equalsIgnoreCase('main') ){
-    nodejsEKSpipeline.groovy(configMap)
+    nodejsEKSpipeline(configMap)
 }
 else{
     echo "please follow the CR process"
